@@ -24,6 +24,20 @@ training data specifically for that reality.
 | **Pakistani Plate Crops** | 101 real crops | Draft OCR labels (CSV) | Releases |
 | **Bike Plate Crops** | 2,141 crops | Unlabelled | Releases |
 
+### Real-world datasets collected from public sources
+
+Original photos collected from Kaggle and GitHub, each credited to its author.
+Together with P-LPCD real plates and the crops above: **2,100+ real Pakistani plate images**.
+
+| Dataset | Images | Labels | Source |
+|---|---|---|---|
+| Pakistani License Plates (Roboflow export) | 645 | YOLO plate boxes | [Kaggle — Awais Bhatti](https://www.kaggle.com/datasets/awaisbhatti2811/pakistani-number-plate1) |
+| Pakistani License Number Plates Data Set | 260 | — | [GitHub — iAhsanJaved](https://github.com/iAhsanJaved/Pakistani-License-Number-Plates-Data-Set) |
+| Pakistan Vehicle Number Plate Dataset | 203 | — | [GitHub — usmanweb](https://github.com/usmanweb/Pakistan-Vehicle-Number-Plate-Dataset) |
+| Pakistani License Number Plates Data | 108 | — | [Kaggle — Zakir Khan](https://www.kaggle.com/datasets/zakirkhanaleemi/pakistani-car-number-plates-data) |
+| Pakistani Number Plates YOLOv11 | 100 | YOLO plate boxes | [Kaggle — Muhammad Aizaz](https://www.kaggle.com/datasets/muhammadaizaz1/pakistani-number-plates-yolov11) |
+| Pakistani Vehicle Number Plate (ANPR) Yolo | 76 | YOLO plate boxes | [Kaggle — Ubaid Ahmad](https://www.kaggle.com/datasets/ubaidp1049/pakistani-vehicle-number-plate-anpr-yolo) |
+
 Classes: `A–Z`, `0–9`, and `PUNJAB` (the green strip), ids `0–36`.
 
 ![Punjab plate templates](docs/punjab_templates_samples.png)
