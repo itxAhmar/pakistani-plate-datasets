@@ -51,11 +51,32 @@ pip install ultralytics
 yolo detect train model=yolo11s.pt data=dataset.yaml imgsz=640 epochs=40 batch=64
 ```
 
-Generate your own hard synthetic plates (blur, night, tilt, dirt, year digits):
+Generate your own hard synthetic plates (blur, night, tilt, dirt, year digits),
+reproducibly — seed, count, output directory and font are configurable, and
+every run writes YOLO labels, deterministic train/val/test splits and a
+`manifest.json` with per-file SHA-256 checksums and class counts:
+
+Setup (Windows first, then Apple/macOS, then Linux):
+
+```powershell
+# Windows
+py -m pip install -r requirements.txt
+py generate_hard_synthetic.py --seed 42 --count 30000 --output-dir output/hard_synthetic
+```
 
 ```bash
-python generate_hard_synthetic.py
+# Apple / macOS, then Linux
+python3 -m pip install -r requirements.txt
+python3 generate_hard_synthetic.py --seed 42 --count 30000 \
+    --output-dir output/hard_synthetic
+# optional: --font /path/to/Font-Bold.ttf  (falls back to system fonts,
+# then Pillow's bundled font, on Windows/macOS/Linux)
 ```
+
+Provenance, licensing, data-kind separation (real vs synthetic vs
+unlabelled), annotation format and limitations:
+[docs/PROVENANCE.md](docs/PROVENANCE.md). Tests:
+`python -m unittest discover -s tests -v` (also run in CI).
 
 ## Results so far
 
@@ -75,7 +96,7 @@ Training notebooks (Kaggle, free GPU):
 
 - **P-LPCD** — Punjab Pakistan Synthetic and Real License Plate Character Datasets,
   [Zenodo 17182320](https://doi.org/10.5281/zenodo.17182320), CC BY 4.0. Please cite the original authors.
-- **Hard Synthetic Punjab Plates** and the generator code — Muhammad Ahmar, MIT licence.
+- **Hard Synthetic Punjab Plates** and the generator code — Muhammad Ahmar, MIT licence (see `LICENSE`; third-party sets keep their own terms — see [docs/PROVENANCE.md](docs/PROVENANCE.md)).
 - Plate crops were collected for research/education. If you are the owner of any image
   and want it removed, open an issue.
 

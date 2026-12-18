@@ -3,23 +3,59 @@ Templates matched to real PR-LPCD samples: green Punjab strip left,
 two-line back plate (letters + year small, digits big) and one-line front plate.
 Labels: YOLO char boxes, classes 0-25 A-Z, 26-35 0-9, 36 PUNJAB strip.
 """
-import random, string
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import argparse
+import hashlib
+import json
+import os
+import random
+import string
+from collections import Counter
+from pathlib import Path
+
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+DATASET_VERSION = "1.1.0"
 
 NAMES = list(string.ascii_uppercase) + list(string.digits) + ['PUNJAB']
 CLS = {c: i for i, c in enumerate(NAMES)}
 
+# Cross-platform candidates, in preference order. Set PLATE_FONT (or pass
+# --font) to pin an exact font file for byte-for-byte reproducibility.
 FONTS = [
+    'C:/Windows/Fonts/arialbd.ttf',
+    'C:/Windows/Fonts/arial.ttf',
+    '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+    '/Library/Fonts/Arial Bold.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf',
     '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+    '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf',
 ]
 
-def _font(size, rng):
-    import os
-    paths = [f for f in FONTS if os.path.exists(f)]
-    return ImageFont.truetype(rng.choice(paths), size)
+def available_fonts(extra=()):
+    """Return existing font paths from --font/PLATE_FONT plus fallbacks."""
+    candidates = list(extra)
+    if os.environ.get('PLATE_FONT'):
+        candidates.append(os.environ['PLATE_FONT'])
+    candidates += FONTS
+    seen, found = set(), []
+    for path in candidates:
+        if path and path not in seen and os.path.exists(path):
+            seen.add(path)
+            found.append(path)
+    return found
+
+def _font(size, rng, font_paths=()):
+    paths = available_fonts(font_paths)
+    if paths:
+        return ImageFont.truetype(rng.choice(paths), size)
+    # Last resort: Pillow's bundled font (bitmap on old Pillow, scalable on
+    # Pillow >= 10.1 when size is given). Never crash for a missing font.
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 def _draw_text(draw, xy, text, font, fill=(10, 10, 10), tracking=2):
     """Draw text char by char, return list of (char, x0,y0,x1,y1)."""
@@ -35,7 +71,7 @@ def _draw_text(draw, xy, text, font, fill=(10, 10, 10), tracking=2):
         x = bbox[2] + tracking
     return boxes, x
 
-def make_plate(rng):
+def make_plate(rng, font_paths=()):
     two_line = rng.random() < 0.65
     W = rng.choice([416, 440, 470, 500])
     H = int(W * (rng.uniform(0.72, 0.92) if two_line else rng.uniform(0.30, 0.42)))
@@ -66,40 +102,40 @@ def make_plate(rng):
 
     x0 = strip_w + int(W * 0.04)
     if two_line:
-        f1 = _font(int(H * rng.uniform(0.30, 0.36)), rng)
+        f1 = _font(int(H * rng.uniform(0.30, 0.36)), rng, font_paths)
         b, xend = _draw_text(d, (x0, int(H * 0.06)), letters, f1, tracking=rng.randint(1, 5))
         boxes += b
         # year small at right of letters
-        fy = _font(int(H * rng.uniform(0.16, 0.20)), rng)
+        fy = _font(int(H * rng.uniform(0.16, 0.20)), rng, font_paths)
         yx = min(xend + int(W * 0.05), W - int(W * 0.20))
         d.text((yx - int(W * 0.035), int(H * 0.16)), '·', font=fy, fill=(10, 10, 10))
         b, _ = _draw_text(d, (yx, int(H * 0.10)), year, fy, tracking=1)
         boxes += b
-        size2 = int(H * rng.uniform(0.38, 0.46)); f2 = _font(size2, rng)
+        size2 = int(H * rng.uniform(0.38, 0.46)); f2 = _font(size2, rng, font_paths)
         while d.textlength(digits, font=f2) > W - x0 - int(W*0.16) and size2 > 16:
-            size2 -= 4; f2 = _font(size2, rng)
+            size2 -= 4; f2 = _font(size2, rng, font_paths)
         b, xend = _draw_text(d, (x0, int(H * 0.50)), digits, f2, tracking=rng.randint(2, 7))
         boxes += b
         if suffix:
-            fs = _font(int(H * 0.26), rng)
+            fs = _font(int(H * 0.26), rng, font_paths)
             b, _ = _draw_text(d, (xend + 6, int(H * 0.62)), suffix, fs)
             boxes += b
     else:
         text = letters + digits + suffix
         size = int(H * rng.uniform(0.62, 0.78))
-        f = _font(size, rng)
+        f = _font(size, rng, font_paths)
         # shrink to fit
         while d.textlength(text, font=f) > W - x0 - 12 and size > 18:
-            size -= 4; f = _font(size, rng)
+            size -= 4; f = _font(size, rng, font_paths)
         b, _ = _draw_text(d, (x0, int(H * 0.12)), text, f, tracking=rng.randint(1, 4))
         boxes += b
         if rng.random() < 0.5:  # small year top-right
-            fy = _font(int(H * 0.24), rng)
+            fy = _font(int(H * 0.24), rng, font_paths)
             b, _ = _draw_text(d, (W - int(W * 0.13), int(H * 0.06)), year, fy, tracking=1)
             boxes += b
     return img, boxes
 
-def degrade(img, boxes, rng):
+def degrade(img, boxes, rng, np_rng=None):
     W, H = img.size
     # rotate with expanded canvas, transform boxes approx via corner rotation
     if rng.random() < 0.75:
@@ -126,7 +162,8 @@ def degrade(img, boxes, rng):
     arr = arr * rng.uniform(0.45, 1.15) + rng.uniform(-25, 25)
     # noise + speckle dirt
     if rng.random() < 0.8:
-        arr += np.random.normal(0, rng.uniform(4, 18), arr.shape)
+        noise = (np_rng or np.random.default_rng()).normal(0, rng.uniform(4, 18), arr.shape)
+        arr += noise
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     if rng.random() < 0.55:
         img = img.filter(ImageFilter.GaussianBlur(rng.uniform(0.6, 2.2)))
@@ -137,9 +174,9 @@ def degrade(img, boxes, rng):
         img = img.convert('L').convert('RGB')
     return img, boxes
 
-def generate(rng):
-    img, boxes = make_plate(rng)
-    img, boxes = degrade(img, boxes, rng)
+def generate(rng, np_rng=None, font_paths=()):
+    img, boxes = make_plate(rng, font_paths)
+    img, boxes = degrade(img, boxes, rng, np_rng)
     W, H = img.size
     lines = []
     for ch, x0, y0, x1, y1 in boxes:
@@ -149,14 +186,109 @@ def generate(rng):
         lines.append(f"{CLS[ch]} {(x0+x1)/2/W:.6f} {(y0+y1)/2/H:.6f} {(x1-x0)/W:.6f} {(y1-y0)/H:.6f}")
     return img, lines
 
+def _sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+def make_splits(names, seed, ratios=(0.8, 0.1, 0.1)):
+    """Deterministic train/val/test split of file names for a given seed."""
+    if abs(sum(ratios) - 1.0) > 1e-9 or any(r < 0 for r in ratios):
+        raise ValueError("split ratios must be non-negative and sum to 1")
+    shuffled = list(names)
+    random.Random(seed).shuffle(shuffled)
+    n = len(shuffled)
+    n_train = int(n * ratios[0])
+    n_val = int(n * ratios[1])
+    return {
+        "train": sorted(shuffled[:n_train]),
+        "val": sorted(shuffled[n_train:n_train + n_val]),
+        "test": sorted(shuffled[n_train + n_val:]),
+    }
+
+def generate_dataset(count, output_dir, seed=42, font_paths=(),
+                     ratios=(0.8, 0.1, 0.1)):
+    """Generate `count` plates + YOLO labels, splits and manifest.json.
+
+    Same seed + same Pillow/NumPy/font set reproduces the same dataset.
+    Returns the manifest dict.
+    """
+    if count < 1:
+        raise ValueError("count must be >= 1")
+    out = Path(output_dir)
+    (out / "images").mkdir(parents=True, exist_ok=True)
+    (out / "labels").mkdir(parents=True, exist_ok=True)
+    rng = random.Random(seed)
+    np_rng = np.random.default_rng(seed)
+    fonts = available_fonts(font_paths)
+    class_counts = Counter()
+    files = []
+    for i in range(count):
+        img, lines = generate(rng, np_rng, font_paths)
+        stem = f"plate_{i:06d}"
+        img_path = out / "images" / f"{stem}.jpg"
+        lbl_path = out / "labels" / f"{stem}.txt"
+        img.save(img_path, quality=92)
+        lbl_path.write_text("\n".join(lines) + ("\n" if lines else ""))
+        for line in lines:
+            class_counts[NAMES[int(line.split()[0])]] += 1
+        files.append({
+            "image": f"images/{stem}.jpg",
+            "label": f"labels/{stem}.txt",
+            "image_sha256": _sha256(img_path),
+            "label_sha256": _sha256(lbl_path),
+            "width": img.size[0],
+            "height": img.size[1],
+            "boxes": len(lines),
+        })
+    splits = make_splits([f"plate_{i:06d}" for i in range(count)], seed, ratios)
+    for split, stems in splits.items():
+        (out / f"{split}.txt").write_text(
+            "".join(f"images/{stem}.jpg\n" for stem in stems))
+    (out / "dataset.yaml").write_text(
+        "path: .\ntrain: train.txt\nval: val.txt\ntest: test.txt\n"
+        f"nc: {len(NAMES)}\nnames: {NAMES}\n")
+    manifest = {
+        "dataset": "hard-synthetic-punjab-plates",
+        "version": DATASET_VERSION,
+        "kind": "synthetic",
+        "seed": seed,
+        "count": count,
+        "split_ratios": {"train": ratios[0], "val": ratios[1], "test": ratios[2]},
+        "split_counts": {k: len(v) for k, v in splits.items()},
+        "classes": NAMES,
+        "class_counts": dict(sorted(class_counts.items())),
+        "fonts_available": fonts,
+        "font_fallback": "Pillow load_default" if not fonts else None,
+        "annotation_format": "YOLO: class cx cy w h (normalised 0-1)",
+        "files": files,
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Generate hard synthetic Punjab plate images with "
+                    "YOLO character labels, reproducible splits and a manifest.")
+    parser.add_argument("--seed", type=int, default=42,
+                        help="random seed (default: 42)")
+    parser.add_argument("--count", type=int, default=12,
+                        help="number of plates to generate (default: 12)")
+    parser.add_argument("--output-dir", default="output/hard_synthetic",
+                        help="output directory (default: output/hard_synthetic)")
+    parser.add_argument("--font", action="append", default=[],
+                        help="font file to prefer; repeatable. "
+                             "Falls back to system fonts, then Pillow default.")
+    parser.add_argument("--train-ratio", type=float, default=0.8)
+    parser.add_argument("--val-ratio", type=float, default=0.1)
+    parser.add_argument("--test-ratio", type=float, default=0.1)
+    args = parser.parse_args(argv)
+    manifest = generate_dataset(
+        args.count, args.output_dir, seed=args.seed, font_paths=args.font,
+        ratios=(args.train_ratio, args.val_ratio, args.test_ratio))
+    print(f"generated {manifest['count']} plates (seed={args.seed}) "
+          f"in {args.output_dir}")
+    print(f"splits: {manifest['split_counts']}")
+    print(f"manifest: {args.output_dir}/manifest.json")
+    return 0
+
 if __name__ == '__main__':
-    rng = random.Random(42); np.random.seed(42)
-    W, H = 360, 240
-    sheet = Image.new('RGB', (W * 3, H * 4), 'white')
-    for i in range(12):
-        img, lines = generate(rng)
-        print(i, len(lines), 'boxes')
-        im = img.copy(); im.thumbnail((W - 8, H - 8))
-        sheet.paste(im, ((i % 3) * W + 4, (i // 3) * H + 4))
-    sheet.save('/home/hatch/workspace/punjab-plate-training/hard_synth_sample.png')
-    print('saved sample')
+    raise SystemExit(main())
