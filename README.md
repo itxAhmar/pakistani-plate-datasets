@@ -76,7 +76,7 @@ python3 generate_hard_synthetic.py --seed 42 --count 30000 \
 Provenance, licensing, data-kind separation (real vs synthetic vs
 unlabelled), annotation format and limitations:
 [docs/PROVENANCE.md](docs/PROVENANCE.md). Tests:
-`python -m unittest discover -s tests -v` (also run in CI).
+`python -m unittest discover -s tests -v`.
 
 ## Results so far
 
