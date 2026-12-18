@@ -19,10 +19,10 @@ training data specifically for that reality.
 
 | Dataset | Images | Labels | Download |
 |---|---|---|---|
-| **Hard Synthetic Punjab Plates** (generated here) | 30,000 | YOLO character boxes, 37 classes | Releases |
-| **P-LPCD** (Punjab synthetic + real) | 40,000 synthetic + 650 real | YOLO character boxes, 37 classes | Releases / [Zenodo](https://doi.org/10.5281/zenodo.17182320) |
-| **Pakistani Plate Crops** | 101 real crops | Draft OCR labels (CSV) | Releases |
-| **Bike Plate Crops** | 2,141 crops | Unlabelled | Releases |
+| **Hard Synthetic Punjab Plates** (generated here) | 30,000 | YOLO character boxes, 37 classes | [Releases](https://github.com/itxAhmar/pakistani-plate-datasets/releases) / [Drive folder](https://drive.google.com/drive/folders/1AxTuT1eqHd2Wj90lztZjLfdXZQdwTtpP) |
+| **P-LPCD** (Punjab synthetic + real) | 40,000 synthetic + 650 real | YOLO character boxes, 37 classes | [Drive folder](https://drive.google.com/drive/folders/1AxTuT1eqHd2Wj90lztZjLfdXZQdwTtpP) / [Zenodo](https://doi.org/10.5281/zenodo.17182320) |
+| **Pakistani Plate Crops** | 101 real crops | Draft OCR labels (CSV) | [Releases](https://github.com/itxAhmar/pakistani-plate-datasets/releases) / [Drive folder](https://drive.google.com/drive/folders/1AxTuT1eqHd2Wj90lztZjLfdXZQdwTtpP) |
+| **Bike Plate Crops** | 2,141 crops | Unlabelled | [Releases](https://github.com/itxAhmar/pakistani-plate-datasets/releases) / [Drive folder](https://drive.google.com/drive/folders/1AxTuT1eqHd2Wj90lztZjLfdXZQdwTtpP) |
 
 ### Real-world datasets collected from public sources
 
